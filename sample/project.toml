@@ -1,0 +1,30 @@
+[_]
+  schema-version = "0.2"
+
+[io.buildpacks]
+  builder = "paketobuildpacks/builder-jammy-base"
+
+  [[io.buildpacks.group]]
+    id = "paketo-buildpacks/ca-certificates"
+
+  [[io.buildpacks.group]]
+    id = "paketo-buildpacks/bellsoft-liberica"
+
+  [[io.buildpacks.group]]
+    id = "paketo-buildpacks/maven"
+
+  [[io.buildpacks.group]]
+    id = "paketo-buildpacks/executable-jar"
+
+  [[io.buildpacks.group]]
+    id = "com.microsoft.jaz"
+    uri = "../jaz-buildpack"
+
+# Environment variables for the build
+[io.buildpacks.build.env]
+  BP_JVM_VERSION = "21"
+
+# Example: configure jaz behavior at launch via env vars
+# [io.buildpacks.launch.env]
+#   JAZ_BYPASS = "0"
+#   JAZ_IGNORE_USER_TUNING = "0"

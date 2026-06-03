@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -eo pipefail
+
+# Detect: pass if the app is a Java/Maven project
+# Looks for pom.xml or a target/*.jar built artifact
+
+platform_dir="$2"
+plan_path="$3"
+
+if [[ -f pom.xml ]] || [[ -f mvnw ]] || ls target/*.jar 1>/dev/null 2>&1; then
+  cat <<EOF > "$plan_path"
+[[requires]]
+  name = "jdk"
+
+[[requires]]
+  name = "jaz"
+
+[[provides]]
+  name = "jaz"
+EOF
+  exit 0
+fi
+
+echo "No pom.xml, mvnw, or target/*.jar found"
+exit 100

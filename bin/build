@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+set -eo pipefail
+
+layers_dir="$1"
+platform_dir="$2"
+plan_path="$3"
+
+jaz_layer="${layers_dir}/jaz"
+
+echo "---> Microsoft JAZ Buildpack"
+
+# Create the jaz layer directory
+mkdir -p "${jaz_layer}/bin"
+
+# Write layer metadata
+cat <<EOF > "${jaz_layer}.toml"
+[types]
+  launch = true
+  build = false
+  cache = true
+EOF
+
+# Install jaz from the Microsoft package repository
+echo "---> Installing jaz..."
+
+# Detect architecture
+ARCH=$(uname -m)
+if [[ "$ARCH" == "x86_64" ]]; then
+  ARCH="amd64"
+elif [[ "$ARCH" == "aarch64" ]]; then
+  ARCH="arm64"
+fi
+
+# Add Microsoft repo and install jaz
+if command -v apt-get &>/dev/null; then
+  export DEBIAN_FRONTEND=noninteractive
+  # Add Microsoft package repo if not already present
+  if [[ ! -f /etc/apt/sources.list.d/microsoft-prod.list ]]; then
+    curl -sSL https://packages.microsoft.com/config/ubuntu/$(. /etc/os-release; echo $VERSION_ID)/packages-microsoft-prod.deb -o /tmp/packages-microsoft-prod.deb
+    dpkg -i /tmp/packages-microsoft-prod.deb 2>/dev/null || true
+    rm -f /tmp/packages-microsoft-prod.deb
+    apt-get update -qq
+  fi
+  apt-get install -y -qq --no-install-recommends jaz 2>/dev/null
+  # Copy jaz binary into layer
+  cp "$(command -v jaz)" "${jaz_layer}/bin/jaz"
+elif command -v tdnf &>/dev/null; then
+  tdnf install -y jaz
+  cp "$(command -v jaz)" "${jaz_layer}/bin/jaz"
+else
+  echo "ERROR: Unsupported package manager. Cannot install jaz."
+  exit 1
+fi
+
+chmod +x "${jaz_layer}/bin/jaz"
+
+echo "---> jaz installed to ${jaz_layer}/bin/jaz"
+
+# Set environment variables so jaz is on PATH at launch
+mkdir -p "${jaz_layer}/env.launch"
+echo "${jaz_layer}/bin" > "${jaz_layer}/env.launch/PATH.prepend"
+echo ":" > "${jaz_layer}/env.launch/PATH.delim"
+
+# Find the application JAR
+APP_JAR=""
+if ls target/*.jar 1>/dev/null 2>&1; then
+  APP_JAR=$(ls target/*.jar | grep -v original | head -1)
+elif ls *.jar 1>/dev/null 2>&1; then
+  APP_JAR=$(ls *.jar | head -1)
+fi
+
+# Write launch.toml with jaz as the process command
+cat <<EOF > "${layers_dir}/launch.toml"
+[[processes]]
+  type = "web"
+  command = "jaz"
+  args = ["-jar", "${APP_JAR:-app.jar}"]
+  default = true
+
+[[processes]]
+  type = "task"
+  command = "jaz"
+  args = ["-jar", "${APP_JAR:-app.jar}"]
+EOF
+
+echo "---> Launch process set: jaz -jar ${APP_JAR:-app.jar}"

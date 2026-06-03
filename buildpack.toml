@@ -1,0 +1,16 @@
+api = "0.7"
+
+[buildpack]
+  id = "com.microsoft.jaz"
+  name = "Microsoft JAZ Buildpack"
+  version = "0.0.1"
+  homepage = "https://learn.microsoft.com/java/jaz/overview"
+
+[[stacks]]
+  id = "io.buildpacks.stacks.jammy"
+
+[[stacks]]
+  id = "io.buildpacks.stacks.jammy.tiny"
+
+[[stacks]]
+  id = "*"

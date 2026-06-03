@@ -1,0 +1,57 @@
+name: Build and Publish JAZ Buildpack
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pack CLI
+        uses: buildpacks/github-actions/setup-pack@v5.7.4
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Make scripts executable
+        run: chmod +x bin/detect bin/build
+
+      - name: Package buildpack
+        run: |
+          pack buildpack package ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }} \
+            --config package.toml \
+            --publish=${{ github.event_name != 'pull_request' }}
+
+      - name: Tag as latest
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          pack buildpack package ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest \
+            --config package.toml \
+            --publish
+
+      - name: Tag with version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VERSION=${GITHUB_REF#refs/tags/}
+          pack buildpack package ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${VERSION} \
+            --config package.toml \
+            --publish
